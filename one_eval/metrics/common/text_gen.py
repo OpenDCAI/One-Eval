@@ -27,7 +27,6 @@ def compute_bleu(preds: List[Any], refs: List[Any], **kwargs) -> Dict[str, Any]:
     # Transpose refs: List[Sample_Refs] -> List[Ref1_List, Ref2_List, ...]
     # Determine max number of references
     max_refs = 0
-    formatted_refs = []
     formatted_preds = [str(p) for p in preds]
     
     # First pass to find max refs
@@ -47,15 +46,10 @@ def compute_bleu(preds: List[Any], refs: List[Any], **kwargs) -> Dict[str, Any]:
             if i < len(r_list):
                 transposed_refs[i].append(r_list[i])
             else:
-                # Sacrebleu handles missing refs if we handle it right, but usually empty string might skew
-                # For safety, repeat the last ref or use empty string? 
-                # Sacrebleu recommends variable number of refs not to be padded with empty strings if possible
-                # But corpus_bleu expects parallel lists of same length.
-                # If we have variable refs, it's tricky.
-                # Strategy: Pad with empty string, but this might lower score. 
-                # Better Strategy: Just use the first reference for everyone if simplified, but that's wrong.
-                # Correct Strategy: Pad with None or empty, sacrebleu might ignore?
-                transposed_refs[i].append("") 
+                # SacreBLEU ignores None, but considers "" a length-zero
+                # reference when computing the brevity penalty. Keep the
+                # existing empty fallback only for samples with no references.
+                transposed_refs[i].append(None if r_list else "")
     
     tokenize = kwargs.get("tokenize", "13a")
     
