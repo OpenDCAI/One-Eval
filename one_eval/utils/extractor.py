@@ -480,7 +480,8 @@ class AnswerExtractor:
         Otherwise returns the cleaned string.
         """
         if use_last_number:
-            pattern = "-?\\d*\\.?\\d+"
+            # Keep the exponent attached so that 3.5e-4 is not graded as -4.
+            pattern = r"-?\d*\.?\d+(?:[eE][+-]?\d+)?"
             pred = re.findall(pattern, pred_str.replace(",", ""))
             return pred[-1] if pred else ""
         return pred_str
