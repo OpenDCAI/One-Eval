@@ -245,10 +245,9 @@ def extract_answer_set(text: Any) -> Set[str]:
         return set()
 
     if isinstance(text, (list, tuple, set)):
-        result: Set[str] = set()
-        for item in text:
-            result.update(extract_answer_set(item))
-        return result
+        # Structured answers already have item boundaries. A comma in
+        # "Portland, OR" belongs to one entity, not two answers.
+        items = text
     else:
         s = str(text).strip()
         if not s:
@@ -268,10 +267,22 @@ def extract_answer_set(text: Any) -> Set[str]:
             )
             if marker_match:
                 s = marker_match.group(1).strip()
+                if s.startswith("["):
+                    try:
+                        parsed = json.loads(s)
+                    except (ValueError, RecursionError):
+                        pass
+                    else:
+                        return extract_answer_set(parsed)
             items = re.split(r"[\n\r,，;；、|]+", s)
 
     result: Set[str] = set()
     for item in items:
+        if item is None:
+            continue
+        if isinstance(item, (list, tuple, set)):
+            result.update(extract_answer_set(item))
+            continue
         norm = _normalize_set_item(item)
         if norm:
             result.add(norm)
