@@ -456,21 +456,26 @@ def _extract_json_candidate(text: str) -> Tuple[str, bool]:
         if ch not in "{[":
             continue
         try:
-            _, end = decoder.raw_decode(s[idx:])
+            _, end = decoder.raw_decode(s, idx)
         except json.JSONDecodeError:
             continue
-        return s[idx:idx + end].strip(), idx != 0 or idx + end != len(s)
+        return s[idx:end].strip(), idx != 0 or end != len(s)
 
     return s, False
 
 
 def _parse_json_prediction(pred: Any, allow_extraction: bool) -> Tuple[bool, Dict[str, Any]]:
     s = "" if pred is None else str(pred).strip()
-    candidate = s
-    extracted = False
-    if allow_extraction:
-        candidate, extracted = _extract_json_candidate(s)
+    # A valid JSON string or field can itself contain Markdown or JSON examples.
+    result = _parse_json_candidate(s, extracted=False)
+    if result[0] or not allow_extraction:
+        return result
 
+    candidate, extracted = _extract_json_candidate(s)
+    return _parse_json_candidate(candidate, extracted=True) if extracted else result
+
+
+def _parse_json_candidate(candidate: str, extracted: bool) -> Tuple[bool, Dict[str, Any]]:
     art: Dict[str, Any] = {
         "extracted": extracted,
         "candidate": candidate[:500],
